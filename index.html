@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseVoice Triage — Voice Command, Wispr Flow &amp; Tone AI</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="safety-strip" role="banner">
+    <div class="safety-strip__inner">
+      <div class="safety-strip__msg">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span><strong>Life-threatening emergency?</strong> Call local emergency services immediately — this tool provides rapid AI-assisted guidance alongside voice tone analysis.</span>
+      </div>
+      <div class="quick-dial" aria-label="Emergency quick numbers">
+        <a class="dial-pill" href="tel:112" title="International / India / EU Emergency">112 SOS</a>
+        <a class="dial-pill" href="tel:911" title="US / Canada Emergency">911</a>
+        <a class="dial-pill" href="tel:108" title="India Ambulance">108</a>
+      </div>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar__brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 1 0 6 0V6a3 3 0 0 0-3-3Z" stroke="currentColor" stroke-width="2" />
+          <path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v3M8 21h8" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </div>
+      <div>
+        <h1>PulseVoice Triage</h1>
+        <p class="subtitle">Live Voice Commands • Word-by-Word Analysis • Wispr Flow Input • Natural AI Voice</p>
+      </div>
+    </div>
+
+    <div class="topbar__controls">
+      <label class="toggle-chip" title="Automatically analyze and respond in text + voice as soon as you pause speaking or finish dictating">
+        <input type="checkbox" id="autoRespondToggle" checked />
+        <span>Auto-Respond on Pause</span>
+      </label>
+      <label class="toggle-chip" title="Automatically speak the AI solution aloud when analysis completes">
+        <input type="checkbox" id="autoSpeakToggle" checked />
+        <span>AI Voice Output</span>
+      </label>
+      <button type="button" id="engineSettingsBtn" class="btn btn--ghost btn--sm">
+        <span class="status-indicator" id="engineStatusDot"></span>
+        <span id="engineBadgeText">Wispr Flow + Local AI</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left Column: Voice Command / Wispr Flow / Acoustic Telemetry -->
+    <section class="panel panel--capture" aria-labelledby="captureHeading">
+      <div class="panel__header">
+        <div>
+          <h2 id="captureHeading">1. Voice Command &amp; Wispr Flow Input</h2>
+          <p class="panel__desc">Speak a voice command or dictate with Wispr Flow. Every word and vocal tone cue is analyzed immediately to trigger an AI response.</p>
+        </div>
+        <span class="pill" id="captureStatePill">Ready</span>
+      </div>
+
+      <div class="mic-stage">
+        <div class="mic-actions-cluster">
+          <div class="mic-ring-wrap" id="micRingWrap">
+            <button type="button" id="recordBtn" class="mic-btn" aria-pressed="false">
+              <svg class="mic-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 1 0 6 0V6a3 3 0 0 0-3-3Z" fill="currentColor" />
+                <path d="M19 11a7 7 0 0 1-14 0" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                <path d="M12 18v3m-4 0h8" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              </svg>
+              <span id="recordBtnLabel">Start Voice Command</span>
+            </button>
+          </div>
+          <button type="button" id="wisprDictateBtn" class="btn btn--wispr" title="Focuses the input box for Wispr Flow desktop dictation (or connects via Wispr Flow API if configured)">
+            <span class="wispr-badge">WF</span>
+            <span>Wispr Flow Dictate</span>
+          </button>
+        </div>
+
+        <div class="mic-meta">
+          <span id="timerDisplay" class="mono-timer">00:00</span>
+          <span class="dot-sep" aria-hidden="true">•</span>
+          <span id="speechSupportNote">Listening analyzes each word live &amp; responds automatically on pause</span>
+        </div>
+
+        <canvas id="waveformCanvas" width="600" height="96" aria-label="Live audio waveform"></canvas>
+
+        <div class="telemetry-grid" aria-label="Real-time vocal telemetry">
+          <div class="telemetry-card">
+            <span class="telemetry-label">Peak Volume</span>
+            <strong class="telemetry-value" id="metricPeakDb">— dB</strong>
+            <div class="meter-track"><div class="meter-fill" id="barLoudness"></div></div>
+          </div>
+          <div class="telemetry-card">
+            <span class="telemetry-label">Pitch / Strain</span>
+            <strong class="telemetry-value" id="metricCentroid">— Hz</strong>
+            <div class="meter-track"><div class="meter-fill" id="barPitch"></div></div>
+          </div>
+          <div class="telemetry-card">
+            <span class="telemetry-label">Tremor / Burst</span>
+            <strong class="telemetry-value" id="metricVariance">—</strong>
+            <div class="meter-track"><div class="meter-fill" id="barTremor"></div></div>
+          </div>
+          <div class="telemetry-card">
+            <span class="telemetry-label">Speech Pace</span>
+            <strong class="telemetry-value" id="metricWpm">— WPM</strong>
+            <div class="meter-track"><div class="meter-fill" id="barPace"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="input-actions-row">
+        <label class="btn btn--secondary btn--sm file-upload-btn">
+          <input type="file" id="audioFileInput" accept="audio/*" hidden />
+          Upload Audio File
+        </label>
+        <span class="pill pill--muted" id="wisprStatusPill">Wispr Flow: Dictation Ready</span>
+        <div class="playback-mini" id="recordedAudioWrap" hidden>
+          <audio id="recordedAudioPlayer" controls></audio>
+        </div>
+      </div>
+
+      <div class="transcript-box">
+        <div class="transcript-box__header">
+          <label for="transcriptInput">Voice Command / Wispr Flow Transcript</label>
+          <button type="button" id="clearInputBtn" class="btn-link">Clear</button>
+        </div>
+        <textarea
+          id="transcriptInput"
+          rows="3"
+          placeholder="Speak a command, trigger your Wispr Flow hotkey while focused here, or type — every word is analyzed immediately..."
+        ></textarea>
+
+        <!-- Live Word-by-Word Inspector -->
+        <div class="word-inspector" id="wordInspector">
+          <div class="word-inspector__header">
+            <span>Word-by-Word Signal Analysis</span>
+            <span class="muted-text" id="wordSignalSummary">0 words • waiting for speech</span>
+          </div>
+          <div class="word-tokens" id="wordTokensWrap">
+            <span class="muted-text">Spoken words will highlight here in real time by urgency &amp; emergency category.</span>
+          </div>
+        </div>
+
+        <div class="transcript-box__footer">
+          <span class="hint-text" id="audioAttachHint">Voice commands supported: speak emergency OR say "repeat", "pause", "stop speaking", "clear".</span>
+          <button type="button" id="analyzeBtn" class="btn btn--primary">
+            Analyze &amp; Respond Now
+          </button>
+        </div>
+      </div>
+
+      <div class="scenarios">
+        <span class="scenarios__label">Quick-Test Audio + Tone Scenarios:</span>
+        <div class="scenario-chips">
+          <button type="button" class="chip-btn" data-scenario="cardiac">Panicked • Chest Pain</button>
+          <button type="button" class="chip-btn" data-scenario="fire">Urgent • Kitchen Grease Fire</button>
+          <button type="button" class="chip-btn" data-scenario="bleeding">Distressed • Severe Bleeding</button>
+          <button type="button" class="chip-btn" data-scenario="panic">Shaken • Panic Attack</button>
+          <button type="button" class="chip-btn" data-scenario="burn">Calm • Minor Hand Burn</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Tone Assessment + Text & Improved AI Voice Solution -->
+    <section class="panel panel--output" aria-labelledby="outputHeading">
+      <div class="panel__header">
+        <div>
+          <h2 id="outputHeading">2. Urgency, Tone &amp; AI Response</h2>
+          <p class="panel__desc">Immediate response rendered in clear text and spoken with a warm, neural-prioritized AI voice.</p>
+        </div>
+        <span class="pill pill--muted" id="resultEnginePill">Awaiting Command</span>
+      </div>
+
+      <!-- Empty State -->
+      <div class="empty-state" id="emptyState">
+        <div class="empty-state__icon" aria-hidden="true">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
+            <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10Z" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M8 12h2l2-4 2 8 2-4h2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h3>Listening for Your Voice Command</h3>
+        <p>Click <strong>Start Voice Command</strong> or press <strong>Wispr Flow Dictate</strong>. As soon as you finish speaking, every word and vocal tone cue is analyzed and answered in text and natural AI speech.</p>
+      </div>
+
+      <!-- Active Results -->
+      <div class="results-wrap" id="resultsWrap" hidden>
+        <!-- Urgency Banner -->
+        <div class="urgency-banner" id="urgencyBanner" data-level="MODERATE">
+          <div class="urgency-banner__left">
+            <span class="urgency-tag" id="urgencyLevelTag">URGENCY</span>
+            <h3 id="categoryTitle">—</h3>
+            <p id="callRecommendation" class="call-rec">—</p>
+          </div>
+          <div class="urgency-score-ring">
+            <span class="score-num" id="urgencyScoreValue">0</span>
+            <span class="score-cap">/ 100</span>
+          </div>
+        </div>
+
+        <!-- Tone & Breakdown Cards -->
+        <div class="assessment-grid">
+          <article class="info-card">
+            <div class="info-card__top">
+              <span class="info-label">Detected Vocal Tone</span>
+              <span class="score-pill" id="acousticScorePill">Acoustic: —</span>
+            </div>
+            <h4 id="toneLabel">—</h4>
+            <p id="toneSummary" class="muted-text">—</p>
+            <ul class="cue-list" id="toneCueList"></ul>
+          </article>
+
+          <article class="info-card">
+            <div class="info-card__top">
+              <span class="info-label">Urgency Breakdown</span>
+              <span class="score-pill" id="semanticScorePill">Content: —</span>
+            </div>
+            <h4 id="urgencyBadgeTitle">—</h4>
+            <p class="muted-text" id="toneOpeningText">—</p>
+            <div class="emergency-numbers" id="emergencyNumbersWrap"></div>
+          </article>
+        </div>
+
+        <!-- Improved Spoken AI Voice Output Player -->
+        <div class="audio-solution-bar" aria-label="AI voice solution player">
+          <div class="audio-solution-bar__info">
+            <div class="audio-wave-badge" id="speakingBadge">
+              <span></span><span></span><span></span><span></span>
+            </div>
+            <div>
+              <strong>AI Voice Response</strong>
+              <p id="ttsStyleLabel">Natural neural voice prioritized</p>
+            </div>
+          </div>
+
+          <div class="audio-solution-bar__controls">
+            <select id="voiceSelect" aria-label="Select AI voice" class="voice-select"></select>
+            <select id="voiceSpeedSelect" aria-label="AI voice speed" class="voice-select voice-select--compact">
+              <option value="0.9">0.9x Calm</option>
+              <option value="1.0" selected>1.0x Natural</option>
+              <option value="1.1">1.1x Brisk</option>
+            </select>
+            <button type="button" id="speakTestBtn" class="btn btn--ghost btn--sm" title="Preview selected AI voice">Test Voice</button>
+            <button type="button" id="speakPlayBtn" class="btn btn--primary btn--sm">Play AI Voice</button>
+            <button type="button" id="speakPauseBtn" class="btn btn--secondary btn--sm" disabled>Pause</button>
+            <button type="button" id="speakStopBtn" class="btn btn--ghost btn--sm" disabled>Stop</button>
+          </div>
+        </div>
+
+        <!-- Text Solution Steps -->
+        <div class="solution-section">
+          <div class="solution-section__header">
+            <h4>Immediate Action Steps (Text &amp; AI Voice Sync)</h4>
+            <span class="muted-text" id="stepProgressLabel"></span>
+          </div>
+          <ol class="steps-list" id="stepsList"></ol>
+        </div>
+
+        <div class="warnings-box" id="warningsBox">
+          <h4>Critical Do-Not-Do Warnings</h4>
+          <ul id="doNotDoList"></ul>
+        </div>
+
+        <p class="disclaimer-note" id="disclaimerText"></p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings Modal: Wispr Flow API + Optional Gemini Multimodal -->
+  <dialog id="settingsDialog" class="settings-dialog">
+    <form method="dialog" class="settings-card">
+      <div class="settings-card__header">
+        <h3>Wispr Flow &amp; AI Engine Settings</h3>
+        <button type="button" id="closeSettingsBtn" class="btn btn--ghost btn--sm">Close</button>
+      </div>
+      <p class="muted-text">
+        <strong>Wispr Flow Audio Input:</strong> Use the Wispr Flow desktop app directly inside the command box (auto-analyzes on pause), OR enter a Wispr Flow API key (<code>fl-...</code>) so microphone audio is encoded to 16 kHz WAV and transcribed via Wispr Flow's REST API.
+      </p>
+      <label class="field-label">
+        <input type="checkbox" id="useWisprToggle" checked />
+        Use Wispr Flow API for microphone audio when API key is available
+      </label>
+      <label class="field-group">
+        <span>Session Wispr Flow API Key (optional, starts with fl-...)</span>
+        <input type="password" id="wisprKeyInput" placeholder="fl-..." autocomplete="off" />
+      </label>
+
+      <hr class="settings-divider" />
+
+      <label class="field-label">
+        <input type="checkbox" id="useGeminiToggle" checked />
+        Use Gemini Multimodal Audio when Gemini API key is available
+      </label>
+      <label class="field-group">
+        <span>Session Gemini API Key (optional)</span>
+        <input type="password" id="geminiKeyInput" placeholder="AIza..." autocomplete="off" />
+      </label>
+      <label class="field-group">
+        <span>Gemini Model</span>
+        <input type="text" id="geminiModelInput" value="gemini-2.5-flash" />
+      </label>
+      <div class="settings-card__actions">
+        <button type="button" id="saveSettingsBtn" class="btn btn--primary btn--sm">Save Settings</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>
